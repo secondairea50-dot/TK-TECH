@@ -1,0 +1,1925 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="ConfigLab — compose une configuration de PC fixe ou portable selon ton budget, avec animations à l'ajout et au retrait de chaque composant.">
+<meta name="theme-color" content="#090d1b">
+<meta name="color-scheme" content="dark">
+<meta name="application-name" content="ConfigLab">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:site_name" content="ConfigLab">
+<meta property="og:title" content="ConfigLab — Compose ton PC idéal">
+<meta property="og:description" content="Compose ton PC fixe ou portable, ajuste ton budget et visualise ta configuration en 3D.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="ConfigLab — Compose ton PC idéal">
+<meta name="twitter:description" content="Un configurateur PC interactif, simple et visuel.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="manifest" href="site.webmanifest">
+<title>ConfigLab — Configurateur PC fixe &amp; portable</title>
+<style>
+  /* ============ BASE ============ */
+  *,*::before,*::after{box-sizing:border-box}
+  :root{
+    --bg:#070a14;
+    --panel:rgba(19,24,44,.72);
+    --panel-soft:rgba(255,255,255,.035);
+    --stroke:rgba(255,255,255,.09);
+    --stroke-strong:rgba(255,255,255,.16);
+    --txt:#e9edff;
+    --muted:#8f9ac0;
+    --a1:#7c5cff;
+    --a2:#22d3ee;
+    --ok:#34d399;
+    --warn:#fbbf24;
+    --bad:#fb7185;
+    --grad:linear-gradient(135deg,#7c5cff 0%,#22d3ee 100%);
+    --grad-ok:linear-gradient(135deg,#34d399,#22d3ee);
+    --shadow:0 18px 50px -18px rgba(0,0,0,.9);
+  }
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"Segoe UI",Inter,system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+    background:var(--bg);
+    color:var(--txt);
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  /* halos animés en fond */
+  .orbs{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;filter:blur(10px)}
+  .orb{position:absolute;border-radius:50%;filter:blur(80px);opacity:.5}
+  .orb.o1{width:620px;height:620px;left:-180px;top:-220px;background:radial-gradient(circle,#7c5cff,transparent 65%);animation:drift1 22s ease-in-out infinite}
+  .orb.o2{width:560px;height:560px;right:-160px;top:-120px;background:radial-gradient(circle,#22d3ee,transparent 65%);animation:drift2 26s ease-in-out infinite}
+  .orb.o3{width:640px;height:640px;left:35%;bottom:-340px;background:radial-gradient(circle,#3b82f6,transparent 68%);animation:drift3 30s ease-in-out infinite}
+  @keyframes drift1{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(80px,60px) scale(1.15)}}
+  @keyframes drift2{0%,100%{transform:translate(0,0) scale(1.1)}50%{transform:translate(-90px,70px) scale(.95)}}
+  @keyframes drift3{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-120px,-60px) scale(1.12)}}
+  .grid-lines{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.35;
+    background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);
+    background-size:64px 64px;
+    mask-image:radial-gradient(ellipse at 50% 0%,#000 0%,transparent 78%);
+    -webkit-mask-image:radial-gradient(ellipse at 50% 0%,#000 0%,transparent 78%);
+  }
+
+  .wrap{position:relative;z-index:1;max-width:1360px;margin:0 auto;padding:26px 20px 80px}
+
+  /* ============ HEADER ============ */
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:26px}
+  .brand{display:flex;align-items:center;gap:14px}
+  .logo{
+    width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:24px;
+    background:var(--grad);box-shadow:0 12px 30px -8px rgba(124,92,255,.9);
+    animation:logoPulse 3.6s ease-in-out infinite;
+  }
+  @keyframes logoPulse{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-4px) rotate(-4deg)}}
+  .brand h1{margin:0;font-size:23px;letter-spacing:-.4px;font-weight:800}
+  .brand h1 span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .brand p{margin:2px 0 0;font-size:12.5px;color:var(--muted)}
+
+  /* switch fixe / portable */
+  .mode-switch{
+    position:relative;display:flex;background:rgba(255,255,255,.05);
+    border:1px solid var(--stroke);border-radius:16px;padding:5px;gap:4px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  .mode-switch button{
+    position:relative;z-index:2;border:0;background:transparent;color:var(--muted);
+    font:inherit;font-size:14px;font-weight:650;padding:11px 20px;border-radius:12px;cursor:pointer;
+    display:flex;align-items:center;gap:8px;transition:color .25s ease;white-space:nowrap;
+  }
+  .mode-switch button.active{color:#0a0e1c}
+  .mode-switch .pill{
+    position:absolute;z-index:1;top:5px;bottom:5px;left:5px;width:calc(50% - 5px - 2px);
+    background:var(--grad);border-radius:12px;transition:transform .42s cubic-bezier(.65,-.25,.3,1.35);
+    box-shadow:0 8px 22px -6px rgba(124,92,255,.85);
+  }
+  .mode-switch.right .pill{transform:translateX(calc(100% + 4px))}
+
+  /* ============ CARTE BUDGET ============ */
+  .budget-card{
+    background:var(--panel);border:1px solid var(--stroke);border-radius:24px;padding:22px 24px 24px;
+    box-shadow:var(--shadow);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+    margin-bottom:22px;position:relative;overflow:hidden;
+  }
+  .budget-card::before{
+    content:"";position:absolute;inset:0;border-radius:24px;padding:1px;pointer-events:none;
+    background:linear-gradient(120deg,rgba(124,92,255,.55),rgba(34,211,238,.25),transparent 60%);
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+    -webkit-mask-composite:xor;mask-composite:exclude;
+  }
+  .budget-head{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-bottom:14px}
+  .budget-label{font-size:11.5px;letter-spacing:1.6px;text-transform:uppercase;color:var(--muted);font-weight:700}
+  .budget-value{font-size:38px;font-weight:850;letter-spacing:-1.4px;line-height:1.05;display:block;margin-top:4px;
+    background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .budget-actions{display:flex;gap:9px;flex-wrap:wrap}
+  .btn{
+    font:inherit;font-size:13.5px;font-weight:700;padding:11px 16px;border-radius:12px;cursor:pointer;
+    border:1px solid var(--stroke-strong);background:rgba(255,255,255,.06);color:var(--txt);
+    display:inline-flex;align-items:center;gap:8px;transition:transform .18s ease,background .2s ease,border-color .2s ease,box-shadow .2s ease;
+  }
+  .btn:hover{background:rgba(255,255,255,.12);transform:translateY(-2px)}
+  .btn:active{transform:translateY(0) scale(.97)}
+  .btn.primary{background:var(--grad);border-color:transparent;color:#080c18;box-shadow:0 10px 26px -10px rgba(124,92,255,.95)}
+  .btn.primary:hover{box-shadow:0 16px 34px -10px rgba(124,92,255,1)}
+
+  /* slider */
+  .slider-row{display:flex;align-items:center;gap:16px}
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;width:100%;height:10px;border-radius:99px;outline:none;cursor:pointer;
+    background:linear-gradient(90deg,var(--a1),var(--a2)) no-repeat, rgba(255,255,255,.09);
+    background-size:var(--fill,30%) 100%, 100% 100%;
+    /* Pas de transition pendant le glissement : le curseur suit le doigt sans retard. */
+    transition:none;touch-action:pan-y;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:24px;height:24px;border-radius:50%;border:3px solid #0b101f;
+    background:linear-gradient(135deg,#fff,#cbd5ff);cursor:grab;
+    box-shadow:0 0 0 6px rgba(124,92,255,.22),0 6px 16px rgba(0,0,0,.6);
+    transition:box-shadow .2s ease,transform .15s ease;
+  }
+  input[type=range]:active::-webkit-slider-thumb{transform:scale(1.12);box-shadow:0 0 0 10px rgba(124,92,255,.3),0 6px 16px rgba(0,0,0,.6)}
+  input[type=range]::-moz-range-thumb{
+    width:20px;height:20px;border-radius:50%;border:3px solid #0b101f;
+    background:linear-gradient(135deg,#fff,#cbd5ff);cursor:grab;box-shadow:0 0 0 6px rgba(124,92,255,.22);
+  }
+  .scale{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-top:8px}
+
+  /* barre d'occupation */
+  .bar{position:relative;height:16px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden;margin-top:18px}
+  .bar .fill{
+    position:absolute;inset:0 auto 0 0;width:100%;border-radius:99px;background:var(--grad);
+    transform:scaleX(0);transform-origin:left center;
+    transition:transform .16s linear,background .2s ease,box-shadow .2s ease;
+    will-change:transform;box-shadow:0 0 18px rgba(124,92,255,.5);
+  }
+  .bar .fill::after{
+    content:"";position:absolute;inset:0;border-radius:99px;
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);
+    transform:translateX(-100%);animation:sheen 2.6s ease-in-out infinite;
+  }
+  @keyframes sheen{0%{transform:translateX(-100%)}55%,100%{transform:translateX(180%)}}
+  .bar.over .fill{background:linear-gradient(135deg,#fb7185,#f43f5e);box-shadow:0 0 26px rgba(251,113,133,.8)}
+  .bar.over{animation:barShake .5s ease}
+  @keyframes barShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+  .bar .ticks{position:absolute;inset:0;display:flex;pointer-events:none}
+  .bar .ticks i{flex:1;border-right:1px solid rgba(0,0,0,.25)}
+  .bar .ticks i:last-child{border:0}
+
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}
+  .stat{background:var(--panel-soft);border:1px solid var(--stroke);border-radius:14px;padding:12px 14px}
+  .stat span{display:block;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);font-weight:700}
+  .stat b{display:block;font-size:19px;margin-top:4px;letter-spacing:-.4px}
+  .stat.bad b{color:var(--bad)}
+  .stat.ok b{color:var(--ok)}
+
+  /* ============ LAYOUT ============ */
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:22px;align-items:start}
+
+  .section-title{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:13px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);font-weight:800}
+  .section-title::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--stroke-strong),transparent)}
+
+  /* ============ CATALOGUE ============ */
+  .cat-block{margin-bottom:22px}
+  .cat-head{display:flex;align-items:center;gap:10px;margin-bottom:10px;padding-left:2px}
+  .cat-ico{
+    width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-size:15px;
+    background:rgba(124,92,255,.16);border:1px solid rgba(124,92,255,.32);
+  }
+  .cat-name{font-weight:750;font-size:14.5px}
+  .cat-slots{font-size:11.5px;color:var(--muted);background:rgba(255,255,255,.06);border:1px solid var(--stroke);padding:2px 8px;border-radius:99px}
+  .cat-filled{font-size:11.5px;color:var(--ok);display:flex;align-items:center;gap:5px;animation:popIn .4s ease}
+
+  .items{display:grid;grid-template-columns:repeat(auto-fill,minmax(238px,1fr));gap:12px}
+  .item{
+    position:relative;background:var(--panel);border:1px solid var(--stroke);border-radius:16px;padding:14px;
+    display:flex;flex-direction:column;gap:8px;transition:transform .22s cubic-bezier(.2,.9,.2,1),border-color .22s ease,box-shadow .22s ease,background .22s ease;
+    overflow:hidden;
+  }
+  .item::after{
+    content:"";position:absolute;inset:0;border-radius:16px;opacity:0;transition:opacity .3s ease;pointer-events:none;
+    background:radial-gradient(400px circle at var(--mx,50%) var(--my,50%),rgba(124,92,255,.16),transparent 60%);
+  }
+  .item:hover{transform:translateY(-3px);border-color:var(--stroke-strong);box-shadow:0 18px 34px -22px rgba(0,0,0,1)}
+  .item:hover::after{opacity:1}
+  .item.selected{
+    border-color:rgba(52,211,153,.55);background:linear-gradient(160deg,rgba(52,211,153,.10),rgba(19,24,44,.85));
+    box-shadow:0 0 0 1px rgba(52,211,153,.25),0 16px 34px -22px rgba(52,211,153,.8);
+  }
+  .item .it-name{font-weight:750;font-size:14.5px;letter-spacing:-.2px;min-height:1.35em;padding-right:32px}
+  .item .it-desc{font-size:12px;color:var(--muted);line-height:1.45;min-height:2.9em}
+  .item .it-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding-top:2px}
+  .item .it-price{font-size:16px;font-weight:800;letter-spacing:-.4px;white-space:nowrap;display:flex;align-items:center}
+  .item .it-price small{font-size:11px;font-weight:600;color:var(--muted)}
+  .tag{font-size:9.5px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;white-space:nowrap;
+    padding:2px 7px;border-radius:99px;background:rgba(124,92,255,.18);border:1px solid rgba(124,92,255,.4);color:#c7b8ff;
+    vertical-align:middle;margin-left:6px}
+  .item.selected .tag{background:rgba(52,211,153,.18);border-color:rgba(52,211,153,.45);color:#9ff3d3}
+  .add-btn{
+    font:inherit;font-size:12.5px;font-weight:750;padding:9px 13px;border-radius:11px;cursor:pointer;
+    border:1px solid rgba(124,92,255,.45);background:rgba(124,92,255,.16);color:#d5cbff;
+    display:inline-flex;align-items:center;gap:6px;transition:transform .16s ease,background .2s ease,color .2s ease,box-shadow .2s ease;
+    position:relative;overflow:hidden;white-space:nowrap;
+  }
+  .add-btn:hover{background:rgba(124,92,255,.34);transform:translateY(-1px)}
+  .add-btn:active{transform:scale(.94)}
+  .add-btn.selected{border-color:rgba(251,113,133,.5);background:rgba(251,113,133,.16);color:#ffc6ce}
+  .add-btn.selected:hover{background:rgba(251,113,133,.3)}
+  .add-btn .ico{font-size:14px;line-height:1;display:inline-block;transition:transform .3s ease}
+  .add-btn:active .ico{transform:rotate(90deg)}
+  .ripple{position:absolute;border-radius:50%;transform:scale(0);background:rgba(255,255,255,.5);animation:rip .6s ease-out forwards;pointer-events:none}
+  @keyframes rip{to{transform:scale(3.2);opacity:0}}
+
+  /* ============ PANNEAU CONFIG ============ */
+  .build-card{
+    position:sticky;top:20px;background:var(--panel);border:1px solid var(--stroke);border-radius:24px;
+    padding:20px;box-shadow:var(--shadow);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  }
+  .build-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+  .build-head h2{margin:0;font-size:17px;letter-spacing:-.3px;display:flex;align-items:center;gap:9px}
+  .count-badge{
+    min-width:26px;height:26px;padding:0 8px;border-radius:99px;display:grid;place-items:center;
+    font-size:12.5px;font-weight:800;background:var(--grad);color:#080c18;
+  }
+  .count-badge.bump{animation:bump .45s cubic-bezier(.2,.9,.2,1.6)}
+  @keyframes bump{0%{transform:scale(1)}45%{transform:scale(1.4)}100%{transform:scale(1)}}
+  .build-sub{font-size:12px;color:var(--muted);margin:0 0 14px}
+
+  /* sur grand écran, la liste défile dans la carte (le total reste visible) */
+  @media (min-width:1061px){
+    .build-card{max-height:calc(100vh - 40px);display:flex;flex-direction:column}
+    .build-list{overflow-y:auto;flex:1 1 auto;min-height:70px;padding-right:4px;overscroll-behavior:contain}
+    .build-total,.tip,.build-head,.build-sub,.order-btn{flex:0 0 auto}
+  }
+  .build-list::-webkit-scrollbar{width:7px}
+  .build-list::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-radius:99px}
+  .build-list::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.28)}
+  .build-list::-webkit-scrollbar-track{background:transparent}
+
+  .build-list{display:flex;flex-direction:column;max-height:none}
+  .build-item{
+    overflow:hidden;max-height:none;opacity:1;
+    transition:max-height .4s cubic-bezier(.4,0,.2,1),opacity .3s ease,margin-bottom .4s cubic-bezier(.4,0,.2,1);
+    margin-bottom:9px;
+  }
+  .bi-inner{
+    display:flex;align-items:center;gap:11px;padding:11px 12px;border-radius:14px;
+    background:linear-gradient(160deg,rgba(52,211,153,.10),rgba(255,255,255,.045));
+    border:1px solid rgba(52,211,153,.28);
+    transition:transform .3s cubic-bezier(.2,.9,.2,1),border-color .2s ease,background .2s ease;
+  }
+  .bi-inner:hover{border-color:rgba(52,211,153,.55);background:linear-gradient(160deg,rgba(52,211,153,.16),rgba(255,255,255,.06))}
+  .bi-ico{width:32px;height:32px;flex:0 0 32px;border-radius:10px;display:grid;place-items:center;font-size:15px;
+    background:rgba(52,211,153,.16);border:1px solid rgba(52,211,153,.3)}
+  .bi-main{min-width:0;flex:1}
+  .bi-cat{font-size:10px;letter-spacing:1.1px;text-transform:uppercase;color:var(--muted);font-weight:800}
+  .bi-name{font-size:13.2px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bi-price{font-size:13px;font-weight:800;color:#9ff3d3;white-space:nowrap}
+  .bi-del{
+    width:26px;height:26px;flex:0 0 26px;border-radius:8px;border:1px solid rgba(251,113,133,.3);
+    background:rgba(251,113,133,.12);color:#ffb3bd;cursor:pointer;font-size:12px;line-height:1;
+    display:grid;place-items:center;transition:all .18s ease;
+  }
+  .bi-del:hover{background:rgba(251,113,133,.32);color:#fff;transform:rotate(90deg) scale(1.08)}
+
+  .empty{
+    text-align:center;padding:26px 14px;border:1.5px dashed var(--stroke-strong);border-radius:16px;
+    color:var(--muted);font-size:13px;line-height:1.6;animation:popIn .4s ease;
+  }
+  .empty .big{font-size:26px;display:block;margin-bottom:8px;opacity:.85;animation:float 3s ease-in-out infinite}
+  @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+  @keyframes popIn{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:scale(1)}}
+
+  .build-total{
+    display:flex;align-items:center;justify-content:space-between;margin-top:14px;padding-top:16px;
+    border-top:1px solid var(--stroke);
+  }
+  .build-total span{font-size:12px;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted);font-weight:800}
+  .build-total b{font-size:26px;letter-spacing:-.9px;font-weight:850}
+  .build-total.shake{animation:barShake .45s ease}
+
+  .tip{
+    margin-top:12px;font-size:12.3px;line-height:1.5;padding:11px 13px;border-radius:13px;display:none;
+    border:1px solid rgba(251,191,36,.35);background:rgba(251,191,36,.1);color:#ffe0a3;
+  }
+  .tip.show{display:block;animation:slideDown .35s ease}
+  .tip.good{border-color:rgba(52,211,153,.35);background:rgba(52,211,153,.1);color:#a7f3d0}
+  @keyframes slideDown{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+
+  /* chips flottants (+/- prix) */
+  #fx{position:fixed;inset:0;pointer-events:none;z-index:9999}
+  .chip{
+    position:absolute;transform:translate(-50%,-50%);font-size:14px;font-weight:850;padding:6px 12px;
+    border-radius:99px;white-space:nowrap;animation:rise 1s cubic-bezier(.2,.8,.3,1) forwards;
+    box-shadow:0 10px 24px -10px rgba(0,0,0,.9);
+  }
+  .chip.pos{background:rgba(52,211,153,.95);color:#04140e}
+  .chip.neg{background:rgba(251,113,133,.95);color:#1a0408}
+  @keyframes rise{
+    0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}
+    22%{opacity:1;transform:translate(-50%,-70%) scale(1.08)}
+    70%{opacity:1;transform:translate(-50%,-155%) scale(1)}
+    100%{opacity:0;transform:translate(-50%,-215%) scale(.92)}
+  }
+  /* particules de validation */
+  .spark{position:absolute;width:7px;height:7px;border-radius:50%;pointer-events:none;animation:spark .8s ease-out forwards}
+  @keyframes spark{0%{opacity:1;transform:translate(0,0) scale(1)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(0)}}
+
+  /* barre de résumé mobile */
+  .mbar{display:none}
+  @media (max-width:1060px){
+    .mbar{
+      display:flex;align-items:center;gap:12px;position:fixed;left:12px;right:12px;bottom:12px;z-index:60;
+      padding:10px 12px;border-radius:18px;border:1px solid var(--stroke-strong);
+      background:rgba(12,16,30,.92);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+      box-shadow:0 24px 50px -22px rgba(0,0,0,.95);
+      animation:mbarIn .45s cubic-bezier(.2,.9,.2,1);
+    }
+    @keyframes mbarIn{from{transform:translateY(90px);opacity:0}to{transform:translateY(0);opacity:1}}
+    .wrap{padding-bottom:130px}
+    .build-card{scroll-margin-top:16px}
+  }
+  .mbar-info{flex:1;min-width:0}
+  .mbar-info span{display:block;font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);font-weight:800}
+  .mbar-info b{display:block;font-size:17px;font-weight:850;letter-spacing:-.4px;margin-top:1px}
+  .mbar-info b i{font-style:normal;font-size:12px;font-weight:600;color:var(--muted)}
+  .mbar-track{height:5px;border-radius:99px;background:rgba(255,255,255,.1);margin-top:6px;overflow:hidden}
+  .mbar-track i{display:block;height:100%;width:100%;border-radius:99px;background:var(--grad);
+    transform:scaleX(0);transform-origin:left center;transition:transform .16s linear,background .2s ease;will-change:transform}
+  .mbar.over .mbar-track i{background:linear-gradient(135deg,#fb7185,#f43f5e)}
+  .mbar.over .mbar-info b{color:var(--bad)}
+  #mbarBtn{padding:9px 13px;font-size:12.5px;border-radius:12px;white-space:nowrap}
+
+
+  /* ============ BOUTIQUE / AFFILIATION ============ */
+  .store-bar{
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 18px;
+    background:var(--panel);border:1px solid var(--stroke);border-radius:16px;padding:10px 14px;
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  }
+  .store-label{font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted);font-weight:800}
+  .store-chips{display:flex;gap:7px;flex-wrap:wrap}
+  .store-chip{
+    font:inherit;font-size:12.5px;font-weight:700;padding:7px 13px;border-radius:99px;cursor:pointer;
+    border:1px solid var(--stroke);background:rgba(255,255,255,.05);color:var(--muted);
+    display:inline-flex;align-items:center;gap:6px;transition:all .2s ease;
+  }
+  .store-chip:hover{color:var(--txt);border-color:var(--stroke-strong);transform:translateY(-1px)}
+  .store-chip.active{
+    background:var(--grad);border-color:transparent;color:#080c18;
+    box-shadow:0 8px 20px -8px rgba(124,92,255,.9);
+  }
+  .store-note{margin-left:auto;font-size:11px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  .store-note b{color:#b9a8ff}
+
+  /* lien produit sur les cartes */
+  .item .it-link{
+    position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:9px;display:grid;place-items:center;
+    font-size:13px;line-height:1;text-decoration:none;color:#c7b8ff;
+    background:rgba(124,92,255,.14);border:1px solid rgba(124,92,255,.32);
+    transition:all .2s ease;opacity:.5;z-index:2;
+  }
+  .item:hover .it-link{opacity:1}
+  .item .it-link:hover{background:rgba(124,92,255,.42);color:#fff;transform:translateY(-1px) scale(1.07);
+    box-shadow:0 8px 18px -8px rgba(124,92,255,.95);opacity:1}
+  .item .it-link:active{transform:scale(.92)}
+
+  /* le nom devient un lien dans le panneau */
+  a.bi-name{display:block;text-decoration:none;color:inherit;transition:color .18s ease}
+  a.bi-name:hover{color:#9ff3d3}
+  a.bi-name .go{font-size:9px;opacity:.55;margin-left:3px;display:inline-block;transition:transform .2s ease}
+  a.bi-name:hover .go{transform:translate(2px,-2px);opacity:1}
+
+  /* bouton commander */
+  .order-btn{
+    display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:12px;
+    font:inherit;font-size:13.5px;font-weight:800;padding:12px;border-radius:13px;cursor:pointer;
+    border:0;background:var(--grad);color:#080c18;
+    box-shadow:0 12px 26px -12px rgba(124,92,255,.95);
+    transition:transform .18s ease,box-shadow .2s ease,opacity .2s ease;
+  }
+  .order-btn:hover{transform:translateY(-2px);box-shadow:0 18px 34px -12px rgba(124,92,255,1)}
+  .order-btn:active{transform:scale(.98)}
+  .order-btn[disabled]{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+
+  /* ============ MODALE ============ */
+  .modal{position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center;padding:18px}
+  .modal.open{display:flex}
+  @media (max-width:640px){
+    .modal{align-items:flex-start;overflow-y:auto;padding:14px}
+    .modal-card{max-height:none;margin:auto 0}
+    .modal-body{overflow:visible}
+  }
+  .modal-backdrop{position:absolute;inset:0;background:rgba(4,6,14,.72);backdrop-filter:blur(6px);animation:fadeIn .25s ease}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  .modal-card{
+    position:relative;width:min(560px,100%);max-height:86vh;max-height:min(88vh,88dvh);display:flex;flex-direction:column;
+    background:linear-gradient(170deg,rgba(24,30,54,.98),rgba(14,18,34,.99));
+    border:1px solid var(--stroke-strong);border-radius:22px;box-shadow:0 40px 80px -30px #000;
+    animation:modalIn .35s cubic-bezier(.2,.9,.25,1.1);
+  }
+  @keyframes modalIn{from{opacity:0;transform:translateY(26px) scale(.97)}to{opacity:1;transform:none}}
+  .modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 20px 12px}
+  .modal-head h3{margin:0;font-size:16.5px;letter-spacing:-.3px}
+  .modal-x{
+    width:30px;height:30px;border-radius:10px;border:1px solid var(--stroke);background:rgba(255,255,255,.06);
+    color:var(--txt);cursor:pointer;font-size:12px;transition:all .18s ease
+  }
+  .modal-x:hover{background:rgba(251,113,133,.25);transform:rotate(90deg)}
+  .modal-body{overflow-y:auto;padding:0 20px 6px;flex:1 1 auto}
+  .modal-body::-webkit-scrollbar{width:7px}
+  .modal-body::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-radius:99px}
+  .ord-row{
+    display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:13px;margin-bottom:8px;
+    background:rgba(255,255,255,.04);border:1px solid var(--stroke);text-decoration:none;color:inherit;
+    transition:all .2s ease;
+  }
+  .ord-row:hover{background:rgba(124,92,255,.16);border-color:rgba(124,92,255,.45);transform:translateX(3px)}
+  .ord-ico{width:30px;height:30px;flex:0 0 30px;border-radius:9px;display:grid;place-items:center;font-size:14px;
+    background:rgba(124,92,255,.16);border:1px solid rgba(124,92,255,.3)}
+  .ord-main{flex:1;min-width:0}
+  .ord-cat{display:block;font-size:9.5px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);font-weight:800}
+  .ord-name{display:block;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ord-price{font-size:13px;font-weight:800;white-space:nowrap;color:#9ff3d3}
+  .ord-go{font-size:11px;color:#c7b8ff;white-space:nowrap}
+  .modal-foot{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:14px 20px 18px;border-top:1px solid var(--stroke);margin-top:6px;
+  }
+  .modal-total{font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);font-weight:800}
+  .modal-total b{display:block;font-size:22px;letter-spacing:-.6px;color:var(--txt);text-transform:none;margin-top:2px}
+  .modal-hint{font-size:11.5px;color:var(--muted);line-height:1.5;margin:2px 0 14px}
+  .modal-hint b{color:#b9a8ff}
+
+
+  /* =====================================================================
+     SCÈNE 3D
+     ===================================================================== */
+  .scene-card{
+    margin:0 0 22px;background:var(--panel);border:1px solid var(--stroke);border-radius:24px;
+    padding:18px 20px 8px;box-shadow:var(--shadow);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+    position:relative;overflow:hidden;
+  }
+  .scene-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:4px}
+  .scene-head h2{margin:0;font-size:13px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);font-weight:800}
+  .scene-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .scene-actions .btn{padding:8px 12px;font-size:12px;border-radius:11px}
+  .scene-actions .btn.on{background:var(--grad);border-color:transparent;color:#080c18;box-shadow:0 8px 20px -10px rgba(124,92,255,.9)}
+  .scene-hint{font-size:11.5px;color:var(--muted)}
+
+  .scene{
+    position:relative;height:560px;display:grid;place-items:center;
+    perspective:1500px;perspective-origin:50% 45%;
+    touch-action:pan-y;cursor:grab;
+    background:radial-gradient(ellipse 60% 50% at 50% 62%,rgba(124,92,255,.16),transparent 70%);
+    border-radius:18px;
+  }
+  .scene.dragging{cursor:grabbing}
+  .scene::after{ /* ombre au sol */
+    content:"";position:absolute;left:50%;bottom:84px;width:380px;height:50px;transform:translateX(-50%);
+    background:radial-gradient(ellipse,rgba(0,0,0,.62),transparent 72%);filter:blur(18px);pointer-events:none;
+  }
+  .world{
+    position:relative;width:0;height:0;transform-style:preserve-3d;
+    transition:transform .12s linear;
+  }
+  .world.smooth{transition:transform .5s cubic-bezier(.2,.9,.25,1.05)}
+  .hide{display:none !important}
+
+  /* ---------------- TOUR ---------------- */
+  .tower{
+    --w:210px;--h:420px;--d:380px;
+    position:absolute;left:0;top:0;transform-style:preserve-3d;
+    transform:translate(-50%,-50%);
+  }
+  .tf{position:absolute;left:50%;top:50%;transform-style:preserve-3d;backface-visibility:hidden}
+  .t-front{
+    width:var(--w);height:var(--h);margin:0;
+    transform:translate(-50%,-50%) translateZ(calc(var(--d)/2));
+    border-radius:10px;padding:12px 10px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;
+    background:linear-gradient(160deg,#232b41,#0f1526 75%);
+    border:1px solid rgba(255,255,255,.09);
+    box-shadow:inset 0 0 30px rgba(0,0,0,.8);
+  }
+  .t-back{
+    width:var(--w);height:var(--h);
+    transform:translate(-50%,-50%) rotateY(180deg) translateZ(calc(var(--d)/2));
+    border-radius:10px;background:linear-gradient(160deg,#161b2b,#0a0e19);
+    border:1px solid rgba(255,255,255,.07);position:relative;
+  }
+  .t-left{
+    width:var(--d);height:var(--h);
+    transform:translate(-50%,-50%) rotateY(-90deg) translateZ(calc(var(--w)/2));
+    border-radius:10px;background:linear-gradient(160deg,#111624,#080b14);
+    border:1px solid rgba(255,255,255,.06);
+  }
+  .t-right{
+    width:var(--d);height:var(--h);
+    transform:translate(-50%,-50%) rotateY(90deg) translateZ(calc(var(--w)/2));
+    border-radius:12px;
+    background:linear-gradient(150deg,rgba(150,190,255,.13),rgba(255,255,255,.03) 45%,rgba(130,170,255,.08));
+    border:1.5px solid rgba(185,210,255,.3);
+    box-shadow:inset 0 0 50px rgba(110,160,255,.14),0 0 40px rgba(124,92,255,.18);
+  }
+  .t-right::after{
+    content:"";position:absolute;inset:0;border-radius:12px;pointer-events:none;
+    background:linear-gradient(115deg,rgba(255,255,255,.10) 0 11%,transparent 26%,transparent 74%,rgba(255,255,255,.05) 90%);
+  }
+  .t-top{
+    width:var(--w);height:var(--d);
+    transform:translate(-50%,-50%) rotateX(90deg) translateZ(calc(var(--h)/2));
+    border-radius:10px;background:linear-gradient(160deg,#1c2336,#0e1322);
+    border:1px solid rgba(255,255,255,.09);overflow:hidden;
+  }
+  .t-bottom{
+    width:var(--w);height:var(--d);
+    transform:translate(-50%,-50%) rotateX(-90deg) translateZ(calc(var(--h)/2));
+    border-radius:10px;background:#080b13;border:1px solid rgba(255,255,255,.05);
+  }
+  /* ventilateurs de façade */
+  .fan{
+    flex:1;border-radius:50%;position:relative;
+    background:radial-gradient(circle at 50% 50%,#0b0f1a 34%,#161d2e 35%,#0c1120 100%);
+    border:1px solid rgba(255,255,255,.10);overflow:hidden;
+  }
+  .fan::before{
+    content:"";position:absolute;inset:12%;border-radius:50%;
+    background:conic-gradient(from 0deg,rgba(124,92,255,.55),rgba(34,211,238,.45),rgba(124,92,255,.12),rgba(34,211,238,.5),rgba(124,92,255,.55));
+    animation:spin 2.6s linear infinite;
+    mask:radial-gradient(circle,transparent 26%,#000 30%);
+    -webkit-mask:radial-gradient(circle,transparent 26%,#000 30%);
+    opacity:.85;
+  }
+  @keyframes spin{to{transform:rotate(360deg)}}
+  /* évents du dessus */
+  .vents{margin:26px 22px;height:calc(100% - 52px);border-radius:6px;
+    background:repeating-linear-gradient(90deg,rgba(255,255,255,.07) 0 2px,transparent 2px 8px);opacity:.8}
+  /* façade bois (Fractal North) */
+  .tower[data-case="case-north"] .t-front{
+    background:linear-gradient(160deg,#4a3626,#241a12 70%);
+  }
+  .tower[data-case="case-north"] .t-front::before{
+    content:"";position:absolute;inset:0;border-radius:10px;opacity:.5;
+    background:repeating-linear-gradient(97deg,rgba(255,255,255,.06) 0 1px,transparent 1px 5px);
+  }
+  .tower[data-case="case-h6"] .t-right{border-color:rgba(255,255,255,.55);background:linear-gradient(150deg,rgba(230,240,255,.2),rgba(255,255,255,.06));}
+
+  /* pièces internes (dans le panneau vitré) */
+  .inner{position:absolute;inset:0;transform-style:preserve-3d}
+  .part{
+    position:absolute;border-radius:5px;transition:filter .35s ease,opacity .35s ease,box-shadow .35s ease,transform .45s cubic-bezier(.2,.9,.2,1);
+    opacity:.32;filter:grayscale(.75) brightness(.72);
+  }
+  .part.on{opacity:1;filter:none;box-shadow:0 0 0 1px rgba(52,211,153,.55),0 0 28px rgba(52,211,153,.28)}
+  .part.on.p-mb{box-shadow:0 0 0 1px rgba(52,211,153,.35),0 0 22px rgba(52,211,153,.16)}
+  /* carte mère */
+  .p-mb{left:7%;top:5%;width:63%;height:88%;transform:translateZ(-78px);
+    background:
+      repeating-linear-gradient(115deg,rgba(120,170,255,.11) 0 1px,transparent 1px 13px),
+      linear-gradient(150deg,#1b2b47,#0c1425);
+    border:1px solid rgba(120,170,255,.22);border-radius:4px}
+  /* ventirad */
+  .p-cool{left:14%;top:9%;width:106px;height:100px;transform:translateZ(-46px);
+    background:linear-gradient(150deg,#2b3550,#121828);border:1px solid rgba(255,255,255,.16);border-radius:7px;
+    display:grid;place-items:center}
+  .p-cool::before{content:"";width:78%;height:78%;border-radius:50%;
+    background:conic-gradient(from 0deg,rgba(124,92,255,.75),rgba(34,211,238,.6),rgba(124,92,255,.2),rgba(34,211,238,.65),rgba(124,92,255,.75));
+    animation:spin 1.7s linear infinite;
+    mask:radial-gradient(circle,transparent 24%,#000 28%);-webkit-mask:radial-gradient(circle,transparent 24%,#000 28%)}
+  /* processeur */
+  .p-cpu{left:19.5%;top:35%;width:30px;height:30px;transform:translateZ(-44px);
+    background:linear-gradient(150deg,#7c5cff,#22d3ee);border-radius:4px;box-shadow:0 0 18px rgba(124,92,255,.6)}
+  /* mémoire */
+  .p-ram{left:44%;top:11%;width:30%;height:78px;transform:translateZ(-52px);display:flex;gap:5px;background:none;border:0}
+  .p-ram i{flex:1;border-radius:2px;background:linear-gradient(180deg,#31405f,#111727);border:1px solid rgba(255,255,255,.14);position:relative}
+  .p-ram i::after{content:"";position:absolute;left:0;right:0;top:6px;height:5px;background:linear-gradient(90deg,#7c5cff,#22d3ee);opacity:.85;border-radius:2px}
+  /* carte graphique */
+  .p-gpu{left:8%;top:47%;width:84%;height:34px;transform:translateZ(-30px);
+    background:linear-gradient(180deg,#2c3757,#141a2c);border:1px solid rgba(255,255,255,.18);border-radius:6px;
+    display:flex;align-items:center;justify-content:center;gap:26px;box-shadow:0 8px 22px rgba(0,0,0,.55)}
+  .p-gpu::before,.p-gpu::after{content:"";width:22px;height:22px;border-radius:50%;
+    background:conic-gradient(from 0deg,rgba(34,211,238,.85),rgba(0,0,0,.15),rgba(34,211,238,.85));
+    animation:spin 1.5s linear infinite}
+  .part.on.p-gpu{box-shadow:0 0 0 1px rgba(52,211,153,.6),0 0 34px rgba(52,211,153,.35),0 8px 22px rgba(0,0,0,.55)}
+  /* SSD */
+  .p-ssd{left:72%;top:63%;width:20%;height:9%;transform:translateZ(-58px);
+    background:linear-gradient(180deg,#33415f,#131a2b);border:1px solid rgba(255,255,255,.18)}
+  /* alimentation */
+  .p-psu{left:6%;top:79%;width:88%;height:17%;transform:translateZ(-48px);
+    background:linear-gradient(180deg,#2b3650,#111827);border:1px solid rgba(255,255,255,.18);border-radius:5px}
+  .p-psu::after{content:"";position:absolute;left:8px;right:8px;bottom:7px;height:2px;border-radius:2px;
+    background:linear-gradient(90deg,#7c5cff,#22d3ee);opacity:.5}
+
+  /* ---------------- PORTABLE ---------------- */
+  .laptop{
+    --lw:470px;--ld:320px;--lh:26px;
+    position:absolute;left:0;top:0;transform-style:preserve-3d;
+    transform:translate(-50%,-50%) translateY(18px) rotateX(-36deg) rotateY(20deg);
+  }
+  .lf{position:absolute;left:50%;top:50%;backface-visibility:hidden}
+  .l-top{
+    width:var(--lw);height:var(--ld);border-radius:18px;
+    transform:translate(-50%,-50%) rotateX(90deg) translateZ(calc(var(--lh)/2));
+    background:
+      radial-gradient(120% 90% at 28% 8%,rgba(255,255,255,.22),transparent 58%),
+      linear-gradient(150deg,#43507a,#1b2233 68%);
+    border:1px solid rgba(255,255,255,.14);
+    box-shadow:inset 0 0 40px rgba(0,0,0,.5);overflow:hidden;
+  }
+  .l-top .logo-lap{
+    position:absolute;left:50%;top:50%;width:58px;height:58px;transform:translate(-50%,-50%);
+    border-radius:16px;background:linear-gradient(150deg,rgba(124,92,255,.35),rgba(34,211,238,.22));
+    border:1px solid rgba(190,210,255,.35);display:grid;place-items:center;
+    font-size:26px;color:#dbe4ff;text-shadow:0 0 18px rgba(124,92,255,.95);
+    box-shadow:0 0 44px rgba(124,92,255,.45),inset 0 0 20px rgba(124,92,255,.25);
+  }
+  .l-top .logo-lap::after{content:"⚡"}
+  .l-bottom{
+    width:var(--lw);height:var(--ld);border-radius:18px;
+    transform:translate(-50%,-50%) rotateX(-90deg) translateZ(calc(var(--lh)/2));
+    background:#0a0e18;border:1px solid rgba(255,255,255,.05);
+  }
+  .l-front{
+    width:var(--lw);height:var(--lh);
+    transform:translate(-50%,-50%) translateZ(calc(var(--ld)/2));
+    border-radius:12px 12px 16px 16px;
+    background:linear-gradient(180deg,#39445f,#1a2033);
+    border:1px solid rgba(255,255,255,.1);position:relative;
+  }
+  .l-front::after{ /* ouverture du clapet */
+    content:"";position:absolute;left:50%;top:0;transform:translateX(-50%);
+    width:120px;height:5px;border-radius:0 0 6px 6px;background:#070a12;
+  }
+  .l-back{
+    width:var(--lw);height:var(--lh);
+    transform:translate(-50%,-50%) rotateY(180deg) translateZ(calc(var(--ld)/2));
+    border-radius:0;background:linear-gradient(180deg,#2a3348,#12172a);
+    border:1px solid rgba(255,255,255,.07);
+  }
+  .l-left{
+    width:var(--ld);height:var(--lh);
+    transform:translate(-50%,-50%) rotateY(-90deg) translateZ(calc(var(--lw)/2));
+    background:linear-gradient(180deg,#39445f,#1d2336);border:1px solid rgba(255,255,255,.1);
+    border-radius:10px;position:relative;
+  }
+  .l-right{
+    width:var(--ld);height:var(--lh);
+    transform:translate(-50%,-50%) rotateY(90deg) translateZ(calc(var(--lw)/2));
+    background:linear-gradient(180deg,#39445f,#1d2336);border:1px solid rgba(255,255,255,.1);
+    border-radius:10px;position:relative;
+  }
+  .port{position:absolute;top:50%;transform:translateY(-50%);height:7px;border-radius:3px;
+    background:#05070d;border:1px solid rgba(255,255,255,.12)}
+  .l-left .port.p1{left:16%;width:34px}
+  .l-left .port.p2{left:46%;width:16px}
+  .l-right .port.p1{right:14%;width:22px}
+  .l-right .port.p2{right:34%;width:30px}
+  .l-right .port.p3{right:56%;width:14px}
+  .laptop.dim .l-top,
+  .laptop.dim .l-front,
+  .laptop.dim .l-back,
+  .laptop.dim .l-left,
+  .laptop.dim .l-right{filter:grayscale(.45) brightness(.72)}
+  .laptop .tag-lap{
+    position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) translateY(-96px);
+    font-size:11px;letter-spacing:2px;text-transform:uppercase;font-weight:800;color:#dfe6ff;
+    white-space:nowrap;text-shadow:0 2px 10px rgba(0,0,0,.8);
+  }
+
+  footer{margin-top:34px;text-align:center;font-size:12px;color:var(--muted);position:relative;z-index:1}
+  footer b{color:#b9c3e8}
+
+  @media (max-width:1060px){
+    .layout{grid-template-columns:1fr}
+    .build-card{position:static}
+    .stats{grid-template-columns:1fr 1fr}
+  }
+  @media (max-width:640px){
+    .scene{height:380px}
+    .scene-card{padding:14px 12px 4px}
+    .scene-hint{display:none}
+    .scene-actions .btn{padding:7px 10px;font-size:11.5px}
+    .wrap{padding:18px 14px 60px}
+    .budget-value{font-size:30px}
+    .mode-switch button{padding:10px 13px;font-size:13px}
+    .budget-actions{width:100%}
+    .budget-actions .btn{flex:1;justify-content:center}
+    .items{grid-template-columns:1fr}
+    .stats{grid-template-columns:1fr 1fr;gap:9px}
+    .stat{padding:10px 12px}
+    .stat b{font-size:16px}
+    .brand h1{font-size:20px}
+  }
+
+  /* Optimisations de rendu : moins de filtres coûteux et respect des préférences système. */
+  .orbs{filter:none}
+  .orb{filter:blur(48px);opacity:.34}
+  .budget-card,.build-card,.scene-card,.mobile-bar{ -webkit-backdrop-filter:none; backdrop-filter:none }
+  .modal-backdrop{ -webkit-backdrop-filter:none; backdrop-filter:none }
+  .fan::before,.p-cool::before,.p-gpu::before,.p-gpu::after{animation-play-state:paused}
+  .scene.is-spinning .fan::before,
+  .scene.is-spinning .p-cool::before,
+  .scene.is-spinning .p-gpu::before,
+  .scene.is-spinning .p-gpu::after{animation-play-state:running}
+  @media (max-width:760px){
+    .orbs{display:none}
+    .grid-lines{opacity:.18}
+    .scene-card{box-shadow:0 10px 28px -20px rgba(0,0,0,.8)}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+    .orbs{display:none}
+  }
+
+  /* Finition visuelle et accessibilité */
+  html{scroll-behavior:smooth;scroll-padding-top:22px}
+  :focus-visible{outline:3px solid #67e8f9!important;outline-offset:4px!important;border-radius:8px}
+  .skip-link{position:fixed;z-index:10000;top:12px;left:12px;transform:translateY(-160%);padding:12px 16px;border-radius:12px;background:#fff;color:#101426;font-weight:800;box-shadow:0 8px 30px #0008}
+  .skip-link:focus{transform:translateY(0)}
+  .hero-intro{display:flex;align-items:flex-end;justify-content:space-between;gap:22px;margin:2px 0 22px;padding:24px 26px;border:1px solid rgba(124,92,255,.25);border-radius:22px;background:linear-gradient(115deg,rgba(124,92,255,.14),rgba(34,211,238,.055) 60%,rgba(255,255,255,.025));box-shadow:0 18px 48px -36px #000}
+  .hero-copy{max-width:760px}
+  .hero-kicker{display:inline-flex;align-items:center;gap:8px;margin-bottom:10px;color:#a5f3fc;font-size:11px;font-weight:850;letter-spacing:1.6px;text-transform:uppercase}
+  .hero-kicker:before{content:"";width:22px;height:2px;border-radius:2px;background:linear-gradient(90deg,#8b5cf6,#22d3ee)}
+  .hero-intro h2{margin:0 0 8px;font-size:clamp(23px,3vw,34px);line-height:1.12;letter-spacing:-1px}
+  .hero-intro h2 span{background:linear-gradient(100deg,#a78bfa,#67e8f9);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero-intro p{max-width:650px;margin:0;color:#aab5d5;font-size:14px;line-height:1.7}
+  .hero-pills{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;max-width:340px}
+  .hero-pills span{padding:9px 12px;border:1px solid rgba(255,255,255,.1);border-radius:999px;background:rgba(7,10,20,.42);color:#dbeafe;font-size:11px;font-weight:700;white-space:nowrap}
+  .topbar{padding:10px 2px 18px}
+  .logo{position:relative;isolation:isolate}
+  .logo:after{content:"";position:absolute;inset:-5px;border:1px solid rgba(103,232,249,.25);border-radius:19px;z-index:-1}
+  .budget-card,.scene-card,.build-card{box-shadow:0 22px 65px -42px rgba(34,211,238,.22),var(--shadow)}
+  .budget-card{background:linear-gradient(145deg,rgba(25,31,57,.92),rgba(13,18,35,.9))}
+  .store-bar{border:1px solid rgba(255,255,255,.07);border-radius:16px;padding:12px 15px;background:rgba(255,255,255,.025)}
+  footer{line-height:1.8}
+  footer a{color:#a5f3fc;text-underline-offset:3px}
+  @media(max-width:760px){.hero-intro{align-items:flex-start;flex-direction:column;padding:20px}.hero-pills{justify-content:flex-start;max-width:none}}
+  @media(max-width:420px){.hero-intro{margin-bottom:16px}.hero-intro p{font-size:13px}.hero-pills span{font-size:10px}}
+  @media(forced-colors:active){.hero-intro,.budget-card,.scene-card,.build-card{border:1px solid CanvasText}}
+
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Aller au configurateur</a>
+
+<div class="orbs" aria-hidden="true"><div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div></div>
+<div class="grid-lines" aria-hidden="true"></div>
+
+<div class="wrap">
+
+  <!-- ================= HEADER ================= -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">⚡</div>
+      <div>
+        <h1>Config<span>Lab</span></h1>
+        <p>Assemble ta machine, pilote ton budget</p>
+      </div>
+    </div>
+    <div class="mode-switch" id="modeSwitch" role="group" aria-label="Type d’ordinateur">
+      <span class="pill"></span>
+      <button class="active" data-mode="desktop" aria-pressed="true">🖥️ PC fixe</button>
+      <button data-mode="laptop" aria-pressed="false">💻 Portable</button>
+    </div>
+  </header>
+
+  <section class="hero-intro" aria-labelledby="hero-title">
+    <div class="hero-copy">
+      <div class="hero-kicker">Ton atelier PC</div>
+      <h2 id="hero-title">Imagine. Compose. <span>Optimise.</span></h2>
+      <p>Crée une configuration qui te ressemble : choisis tes composants, garde un œil sur ton budget et explore ta machine grâce à l’aperçu 3D interactif.</p>
+    </div>
+    <div class="hero-pills" aria-label="Fonctionnalités principales">
+      <span>✦ Budget en direct</span><span>◈ Vue 3D interactive</span><span>✓ PC fixe &amp; portable</span>
+    </div>
+  </section>
+
+  <main id="main-content">
+  <!-- ================= BUDGET ================= -->
+  <section class="budget-card">
+    <div class="budget-head">
+      <div>
+        <div class="budget-label">Budget total</div>
+        <b class="budget-value" id="budgetValue">1 500 €</b>
+      </div>
+      <div class="budget-actions">
+        <button class="btn primary" id="autoBtn">✨ Auto-config</button>
+        <button class="btn" id="resetBtn">↺ Réinitialiser</button>
+      </div>
+    </div>
+
+    <div class="slider-row">
+      <input type="range" id="budgetRange" min="600" max="5000" step="50" value="1500" aria-label="Budget total en euros" aria-valuemin="600" aria-valuemax="5000" aria-valuenow="1500">
+    </div>
+    <div class="scale"><span>600 €</span><span>2 800 €</span><span>5 000 €</span></div>
+
+    <div class="bar" id="bar">
+      <div class="fill" id="barFill"></div>
+      <div class="ticks"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><span>Dépensé</span><b id="spent">0 €</b></div>
+      <div class="stat ok" id="statLeft"><span>Restant</span><b id="left">1 500 €</b></div>
+      <div class="stat"><span>Remplissage</span><b id="pct">0 %</b></div>
+    </div>
+  </section>
+
+  <!-- ================= BOUTIQUE ================= -->
+  <div class="store-bar">
+    <span class="store-label">🛒 Boutique</span>
+    <div class="store-chips" id="storeChips"></div>
+    <span class="store-note">🛒 sur une fiche = voir le produit · liens <b>affiliés</b>, prix inchangés</span>
+  </div>
+
+
+  <!-- ================= APERÇU 3D ================= -->
+  <section class="scene-card">
+    <div class="scene-head">
+      <h2>Aperçu 3D</h2>
+      <div class="scene-actions">
+        <span class="scene-hint">Glisse dans la zone pour tourner</span>
+        <button class="btn" id="spinBtn" aria-pressed="false">⟳ Rotation auto</button>
+        <button class="btn" id="viewBtn">⌖ Recentrer</button>
+      </div>
+    </div>
+    <div class="scene" id="scene">
+      <div class="world" id="world">
+
+        <!-- ---- TOUR ---- -->
+        <div class="tower" id="tower" data-case="">
+          <div class="tf t-back"></div>
+          <div class="tf t-left"></div>
+          <div class="tf t-top"><div class="vents"></div></div>
+          <div class="tf t-bottom"></div>
+          <div class="tf t-front">
+            <div class="fan"></div><div class="fan"></div><div class="fan"></div>
+          </div>
+          <div class="tf t-right">
+            <div class="inner">
+              <div class="part p-mb"  data-part="mb"></div>
+              <div class="part p-cool" data-part="cool"></div>
+              <div class="part p-cpu" data-part="cpu"></div>
+              <div class="part p-ram" data-part="ram"><i></i><i></i><i></i><i></i></div>
+              <div class="part p-gpu" data-part="gpu"></div>
+              <div class="part p-ssd" data-part="ssd"></div>
+              <div class="part p-psu" data-part="psu"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ---- PORTABLE ---- -->
+        <div class="laptop hide" id="laptop">
+          <div class="lf l-bottom"></div>
+          <div class="lf l-left"><span class="port p1"></span><span class="port p2"></span></div>
+          <div class="lf l-right"><span class="port p1"></span><span class="port p2"></span><span class="port p3"></span></div>
+          <div class="lf l-back"></div>
+          <div class="lf l-front"></div>
+          <div class="lf l-top"><div class="logo-lap"></div></div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= CONTENU ================= -->
+  <div class="layout">
+
+    <section>
+      <h2 class="section-title" id="catalogTitle">Composants — PC fixe</h2>
+      <div id="catalog"></div>
+    </section>
+
+    <aside class="build-card">
+      <div class="build-head">
+        <h2>Ma configuration <span class="count-badge" id="count">0</span></h2>
+      </div>
+      <p class="build-sub" id="buildSub">Clique sur « Ajouter » pour composer ta machine.</p>
+
+      <div class="build-list" id="buildList"></div>
+
+      <div class="build-total" id="buildTotalRow">
+        <span>Total</span>
+        <b id="buildTotal">0 €</b>
+      </div>
+
+      <button class="order-btn" id="orderBtn">🛒 Commander ma config</button>
+
+      <div class="tip" id="tip"></div>
+    </aside>
+
+  </div>
+
+  </main>
+
+  <footer>
+    ConfigLab · configurateur de démonstration · prix indicatifs en euros TTC — <b>aucune donnée n'est envoyée</b><br>
+    <span style="opacity:.8">Les prix et compatibilités sont indicatifs : vérifie toujours les caractéristiques chez le vendeur avant achat. Certains liens sont affiliés ; une commission peut être perçue sans surcoût pour toi.</span><br>
+    <span style="opacity:.72">© <span id="currentYear">2026</span> ConfigLab · Fait pour les passionnés de PC.</span>
+  </footer>
+</div>
+
+<div class="mbar" id="mbar">
+  <div class="mbar-info">
+    <span id="mbarCount">0 composant</span>
+    <b id="mbarTotal">0 € <i>/ 1 500 €</i></b>
+    <div class="mbar-track"><i id="mbarFill"></i></div>
+  </div>
+  <button class="btn primary" id="mbarBtn">Voir ›</button>
+</div>
+
+<div class="modal" id="modal" aria-hidden="true">
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head">
+      <h3 id="modalTitle">🛒 Récapitulatif de commande</h3>
+      <button class="modal-x" data-close aria-label="Fermer">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot">
+      <div class="modal-total">Total estimé<b id="modalTotal">0 €</b></div>
+      <button class="btn" data-close>Fermer</button>
+    </div>
+  </div>
+</div>
+
+<div id="fx"></div>
+
+<script>
+/* =====================================================================
+   ConfigLab — configurateur PC fixe & portable
+   Tout est en JS vanilla, aucun réseau, aucune dépendance.
+   ===================================================================== */
+
+/* ---------- 1. DONNÉES ---------- */
+const CATALOG = {
+  desktop: [
+    { id:'cpu', name:'Processeur', icon:'🧠', slots:1, items:[
+      { id:'cpu-9600x', name:'Ryzen 5 9600X', desc:'6 cœurs / 12 threads · 5,4 GHz boost', price:239, tag:'Bon plan' },
+      { id:'cpu-9800x3d', name:'Ryzen 7 9800X3D', desc:'8 cœurs · 3D V-Cache · le roi du jeu', price:519, tag:'Jeu' },
+      { id:'cpu-265k', name:'Core Ultra 7 265K', desc:'20 cœurs · 5,5 GHz · créatif', price:389 },
+      { id:'cpu-14600kf', name:'Core i5-14600KF', desc:'14 cœurs · 5,3 GHz · rapport qualité/prix', price:209 }
+    ]},
+    { id:'gpu', name:'Carte graphique', icon:'🎮', slots:1, items:[
+      { id:'gpu-5060ti', name:'RTX 5060 Ti 16 Go', desc:'1440p · DLSS 4 · 180 W', price:449, minPsu:550 },
+      { id:'gpu-9070xt', name:'RX 9070 XT 16 Go', desc:'4K · FSR 4 · excellent prix/perf', price:719, minPsu:750, tag:'Perf/€' },
+      { id:'gpu-5070ti', name:'RTX 5070 Ti 16 Go', desc:'4K · DLSS 4 · ray tracing solide', price:869, minPsu:750 },
+      { id:'gpu-5080', name:'RTX 5080 16 Go', desc:'4K+ · 360 W · le haut de gamme', price:1299, minPsu:850, tag:'Premium' }
+    ]},
+    { id:'mb', name:'Carte mère', icon:'🔌', slots:1, items:[
+      { id:'mb-b650', name:'B650M Micro-ATX', desc:'AM5 · DDR5 · PCIe 4.0', price:129 },
+      { id:'mb-b850', name:'B850 ATX', desc:'AM5 · DDR5 · PCIe 5.0 · Wi-Fi 6E', price:189 },
+      { id:'mb-x870', name:'X870E ATX', desc:'AM5 · Wi-Fi 7 · USB4 · VRM costaud', price:299 },
+      { id:'mb-b860', name:'B860 ATX', desc:'LGA1851 · Intel Core Ultra', price:199 }
+    ]},
+    { id:'ram', name:'Mémoire vive', icon:'🧱', slots:1, items:[
+      { id:'ram-16', name:'16 Go DDR5-6000', desc:'2 × 8 Go · CL36', price:59 },
+      { id:'ram-32', name:'32 Go DDR5-6000 CL30', desc:'2 × 16 Go · EXPO/XMP', price:99, tag:'Sweet spot' },
+      { id:'ram-64', name:'64 Go DDR5-6000', desc:'2 × 32 Go · montage vidéo 4K', price:189 }
+    ]},
+    { id:'ssd', name:'Stockage', icon:'💾', slots:2, items:[
+      { id:'ssd-1', name:'1 To NVMe Gen4', desc:'~7 000 Mo/s · 600 TBW', price:69 },
+      { id:'ssd-2', name:'2 To NVMe Gen4', desc:'~7 000 Mo/s · 1 200 TBW', price:119 },
+      { id:'ssd-4', name:'4 To NVMe Gen5', desc:'~14 000 Mo/s · dissipateur inclus', price:279 }
+    ]},
+    { id:'psu', name:'Alimentation', icon:'⚡', slots:1, items:[
+      { id:'psu-650', name:'650 W 80+ Bronze', desc:'Semi-modulaire · ATX 3.0', price:65, watts:650 },
+      { id:'psu-750', name:'750 W 80+ Gold', desc:'Full modulaire · 12VHPWR', price:105, watts:750 },
+      { id:'psu-1000', name:'1000 W 80+ Platinum', desc:'Full modulaire · ATX 3.1', price:179, watts:1000 }
+    ]},
+    { id:'case', name:'Boîtier', icon:'🗄️', slots:1, items:[
+      { id:'case-4000d', name:'Corsair 4000D Airflow', desc:'ATX · mesh · 2 ventilateurs', price:89 },
+      { id:'case-h6', name:'NZXT H6 Flow', desc:'ATX · double chambre · verre trempé', price:119, tag:'Look' },
+      { id:'case-north', name:'Fractal North', desc:'ATX · façade bois · très silencieux', price:149, tag:'Design' }
+    ]},
+    { id:'cool', name:'Refroidissement', icon:'❄️', slots:1, items:[
+      { id:'cool-pa', name:'Peerless Assassin 120', desc:'Ventirad Thermalright · 6 caloducs', price:45 },
+      { id:'cool-d15', name:'Noctua NH-D15 G2', desc:'Ventirad premium · quasi inaudible', price:129 },
+      { id:'cool-aio', name:'Watercooling AIO 360 mm', desc:'ARGB · 3 × 120 mm · jusqu\'à 300 W', price:149, tag:'ARGB' }
+    ]},
+    { id:'screen', name:'Écran', icon:'🖥️', slots:1, items:[
+      { id:'scr-24', name:'24" FHD 165 Hz', desc:'IPS · 1 ms · FreeSync', price:179 },
+      { id:'scr-27', name:'27" QHD 180 Hz', desc:'IPS · HDR400 · pied réglable', price:289, tag:'Polyvalent' },
+      { id:'scr-34', name:'34" UWQHD 165 Hz', desc:'Courbe · immersion totale', price:499, tag:'Immersion' }
+    ]},
+    { id:'periph', name:'Périphériques', icon:'⌨️', slots:1, items:[
+      { id:'per-1', name:'Pack clavier + souris', desc:'Membrane · filaire · sobre', price:79 },
+      { id:'per-2', name:'Clavier méca + souris sans fil', desc:'Switchs rouges · 1000 Hz', price:149 },
+      { id:'per-3', name:'Casque + tapis XXL', desc:'Son surround · tapis tissu', price:99 }
+    ]}
+  ],
+
+  laptop: [
+    { id:'model', name:'Modèle de portable', icon:'💻', slots:1, items:[
+      { id:'lap-loq', name:'Lenovo LOQ 15', desc:'RTX 5060 · 15,6" 144 Hz · i7', price:1099 },
+      { id:'lap-tuf', name:'ASUS TUF A14', desc:'RTX 5070 · 14" OLED 120 Hz', price:1699, tag:'Gaming' },
+      { id:'lap-xps', name:'Dell XPS 14', desc:'Core Ultra 7 · 14,5" 3K · fin et léger', price:1599 },
+      { id:'lap-mac', name:'MacBook Air 13" M4', desc:'16 Go soudés · 13,6" · autonomie record', price:1199, soldered:true, tag:'Autonomie' }
+    ]},
+    { id:'lram', name:'Mémoire (upgrade)', icon:'🧱', slots:1, items:[
+      { id:'lram-32', name:'Passage à 32 Go', desc:'2 × 16 Go SO-DIMM DDR5', price:139 },
+      { id:'lram-64', name:'Passage à 64 Go', desc:'2 × 32 Go SO-DIMM DDR5', price:299 }
+    ]},
+    { id:'lssd', name:'Stockage (upgrade)', icon:'💾', slots:2, items:[
+      { id:'lssd-1', name:'+ 1 To NVMe Gen4', desc:'Second emplacement M.2', price:89 },
+      { id:'lssd-2', name:'+ 2 To NVMe Gen4', desc:'Second emplacement M.2', price:159 }
+    ]},
+    { id:'lscreen', name:'Option écran', icon:'🖥️', slots:1, items:[
+      { id:'lscr-oled', name:'Dalle OLED 2,8K', desc:'100 % DCI-P3 · HDR500', price:199, tag:'Écran' },
+      { id:'lscr-touch', name:'Dalle tactile 120 Hz', desc:'Corning Gorilla · stylet compatible', price:149 }
+    ]},
+    { id:'lwar', name:'Garantie', icon:'🛡️', slots:1, items:[
+      { id:'lwar-3', name:'Garantie 3 ans', desc:'Retrait sur site · pièces incluses', price:149 },
+      { id:'lwar-3c', name:'Garantie 3 ans + casse', desc:'Chute, liquide, écran brisé', price:229, tag:'Sérénité' }
+    ]},
+    { id:'lacc', name:'Accessoires', icon:'🎒', slots:2, items:[
+      { id:'lacc-bag', name:'Sacoche + souris', desc:'Housse 15" · souris Bluetooth', price:69 },
+      { id:'lacc-dock', name:'Dock USB-C 10-en-1', desc:'HDMI 4K · RJ45 · 100 W PD', price:119 },
+      { id:'lacc-chg', name:'Chargeur 100 W compact', desc:'GaN · un seul bloc pour tout', price:59 }
+    ]}
+  ]
+};
+
+
+/* =====================================================================
+   🛒 LIENS D'AFFILIATION  —  c'est ICI que tu mets tes identifiants
+   ---------------------------------------------------------------------
+   1. Amazon Partenaires  → colle ton tag de suivi dans amazonTag
+   2. Autres marchands (LDLC, TopAchat, Materiel.net) → ils passent par
+      Awin : renseigne ton ID d'affilié + l'ID marchand de chaque boutique.
+   3. Un composant peut pointer vers une FICHE PRODUIT précise : ajoute
+      simplement  links:{ amazon:'https://www.amazon.fr/dp/ASIN?tag=...' }
+      dans l'objet de l'item (ou  url:'...'  pour toutes les boutiques).
+   Tant que les champs sont vides, les liens restent des liens de
+   recherche normaux (ils fonctionnent déjà, sans commission).
+   ===================================================================== */
+const AFFILIATE = {
+  amazonTag: 'configlab-21',   // ← ton tag Amazon Partenaires (ex. "monprojet-21")
+  awinAffId: '',               // ← ton ID d'affilié Awin (ex. "1234567")
+  awinMid: { ldlc:'', topachat:'', materiel:'' }   // ← ID marchand Awin de chaque boutique
+};
+
+const e = str => encodeURIComponent(str);
+
+const STORES = [
+  { id:'amazon',   label:'Amazon',       icon:'📦', search:q => `https://www.amazon.fr/s?k=${e(q)}${AFFILIATE.amazonTag ? '&tag=' + e(AFFILIATE.amazonTag) : ''}` },
+  { id:'ldlc',     label:'LDLC',         icon:'🔷', search:q => `https://www.ldlc.com/recherche/${e(q)}/` },
+  { id:'topachat', label:'TopAchat',     icon:'🟠', search:q => `https://www.topachat.com/search/${e(q)}` },
+  { id:'materiel', label:'Materiel.net', icon:'🟣', search:q => `https://www.materiel.net/recherche/${e(q)}/` }
+];
+
+/* mots-clés de recherche affinés (sinon on utilise le nom de l'item) */
+const SEARCH = {
+  'cpu-9600x':'AMD Ryzen 5 9600X','cpu-9800x3d':'AMD Ryzen 7 9800X3D','cpu-265k':'Intel Core Ultra 7 265K','cpu-14600kf':'Intel Core i5-14600KF',
+  'gpu-5060ti':'GeForce RTX 5060 Ti 16 Go','gpu-9070xt':'Radeon RX 9070 XT 16 Go','gpu-5070ti':'GeForce RTX 5070 Ti 16 Go','gpu-5080':'GeForce RTX 5080 16 Go',
+  'mb-b650':'carte mère B650M AM5 DDR5','mb-b850':'carte mère B850 AM5','mb-x870':'carte mère X870E AM5','mb-b860':'carte mère B860 LGA1851',
+  'ram-16':'kit mémoire DDR5 6000 CL30 16 Go','ram-32':'kit mémoire DDR5 6000 CL30 32 Go','ram-64':'kit mémoire DDR5 6000 64 Go',
+  'ssd-1':'SSD NVMe Gen4 1 To','ssd-2':'SSD NVMe Gen4 2 To','ssd-4':'SSD NVMe Gen5 4 To',
+  'psu-650':'alimentation 650W 80+ Bronze','psu-750':'alimentation 750W 80+ Gold modulaire','psu-1000':'alimentation 1000W 80+ Platinum',
+  'case-4000d':'Corsair 4000D Airflow','case-h6':'NZXT H6 Flow','case-north':'Fractal North',
+  'cool-pa':'Thermalright Peerless Assassin 120','cool-d15':'Noctua NH-D15 G2','cool-aio':'watercooling AIO 360 mm ARGB',
+  'scr-24':'écran 24 pouces 165 Hz IPS','scr-27':'écran 27 pouces QHD 180 Hz','scr-34':'écran 34 pouces UWQHD 165 Hz incurvé',
+  'per-1':'pack clavier souris filaire','per-2':'clavier mécanique souris sans fil','per-3':'casque gaming tapis de souris XXL',
+  'lap-loq':'Lenovo LOQ 15 RTX 5060','lap-tuf':'ASUS TUF A14 RTX 5070 OLED','lap-xps':'Dell XPS 14 Core Ultra 7','lap-mac':'MacBook Air 13 M4 16 Go',
+  'lram-32':'kit SO-DIMM DDR5 32 Go 2x16','lram-64':'kit SO-DIMM DDR5 64 Go 2x32',
+  'lssd-1':'SSD NVMe Gen4 1 To','lssd-2':'SSD NVMe Gen4 2 To',
+  'lscr-oled':'PC portable dalle OLED 2.8K','lscr-touch':'PC portable écran tactile 120 Hz',
+  'lwar-3':'garantie étendue 3 ans PC portable','lwar-3c':'assurance casse PC portable',
+  'lacc-bag':'sacoche 15 pouces souris Bluetooth','lacc-dock':'dock USB-C 10 en 1','lacc-chg':'chargeur GaN 100W USB-C'
+};
+
+function currentStore(){ return STORES.find(s => s.id === state.store) || STORES[0]; }
+
+/* lien final : fiche produit si dispo, sinon recherche dans la boutique choisie */
+function linkFor(item){
+  const store = currentStore();
+  if (item.links && item.links[store.id]) return item.links[store.id];
+  if (item.url) return item.url;
+  const q = SEARCH[item.id] || item.name;
+  const dest = store.search(q);
+  // passage par le lien de tracking Awin si l'affiliation est configurée
+  if (AFFILIATE.awinAffId && AFFILIATE.awinMid[store.id]){
+    return `https://www.awin1.com/cread.php?awinmid=${e(AFFILIATE.awinMid[store.id])}&awinaffid=${e(AFFILIATE.awinAffId)}&ued=${e(dest)}`;
+  }
+  return dest;
+}
+
+/* tous les items sélectionnés, avec leur catégorie */
+function selectedItems(){
+  const out = [];
+  currentCats().forEach(cat => {
+    (state.selected[cat.id] || []).forEach(id => {
+      const it = cat.items.find(i => i.id === id);
+      if (it) out.push({ cat, item: it });
+    });
+  });
+  return out;
+}
+
+/* ---------- 2. ÉTAT ---------- */
+const state = {
+  mode: 'desktop',
+  budget: 1500,
+  store: 'amazon',  // boutique utilisée pour les liens
+  selected: {}      // { catId: [itemId, ...] }
+};
+
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
+const fmt = n => new Intl.NumberFormat('fr-FR', { style:'currency', currency:'EUR', maximumFractionDigits:0 }).format(n);
+const fmtPct = n => new Intl.NumberFormat('fr-FR', { maximumFractionDigits:0 }).format(n) + ' %';
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+
+const catalogEl   = $('#catalog');
+// Un seul écouteur pour les halos des cartes (au lieu d'un par carte).
+catalogEl.addEventListener('pointermove', e => {
+  const card = e.target.closest('.item');
+  if (!card || !catalogEl.contains(card)) return;
+  const r = card.getBoundingClientRect();
+  card.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+  card.style.setProperty('--my', (e.clientY - r.top) + 'px');
+}, { passive:true });
+const buildListEl = $('#buildList');
+const fxLayer     = $('#fx');
+const barEl       = $('#bar');
+const barFill     = $('#barFill');
+const tipEl       = $('#tip');
+const nodeMap     = new Map();   // itemId -> { node, cat }
+const animated    = { spent:0, left:0, pct:0, budget:0 };
+
+/* ---------- 3. HELPERS ---------- */
+function currentCats(){ return CATALOG[state.mode]; }
+function findCat(catId){ return currentCats().find(c => c.id === catId); }
+function findItem(catId, itemId){ return findCat(catId).items.find(i => i.id === itemId); }
+function selectedIds(){ return Object.values(state.selected).flat(); }
+
+function totalPrice(){
+  return selectedIds().reduce((sum, id) => {
+    for (const cat of currentCats()){
+      const it = cat.items.find(i => i.id === id);
+      if (it) return sum + it.price;
+    }
+    return sum;
+  }, 0);
+}
+
+/* ---------- 4. ANIMATIONS UTILITAIRES ---------- */
+function tween(key, to, el, render, dur = 520){
+  const from = animated[key];
+  if (from === to){ render(to); return; }
+  const t0 = performance.now();
+  function step(now){
+    const p = Math.min(1, (now - t0) / dur);
+    const v = from + (to - from) * easeOut(p);
+    animated[key] = v;
+    render(v);
+    if (p < 1) requestAnimationFrame(step);
+    else animated[key] = to;
+  }
+  requestAnimationFrame(step);
+}
+
+function floatChip(targetEl, price, positive){
+  const r = targetEl.getBoundingClientRect();
+  const chip = document.createElement('div');
+  chip.className = 'chip ' + (positive ? 'pos' : 'neg');
+  chip.textContent = (positive ? '+ ' : '− ') + fmt(price);
+  chip.style.left = (r.left + r.width / 2) + 'px';
+  chip.style.top  = (r.top + r.height / 2) + 'px';
+  fxLayer.appendChild(chip);
+  setTimeout(() => chip.remove(), 1050);
+}
+
+function sparks(x, y, color){
+  for (let i = 0; i < 9; i++){
+    const s = document.createElement('i');
+    s.className = 'spark';
+    const a = (Math.PI * 2 * i) / 9 + Math.random();
+    const d = 34 + Math.random() * 42;
+    s.style.cssText = `left:${x}px;top:${y}px;background:${color};--dx:${Math.cos(a)*d}px;--dy:${Math.sin(a)*d}px`;
+    fxLayer.appendChild(s);
+    setTimeout(() => s.remove(), 850);
+  }
+}
+
+function ripple(btn){
+  const r = btn.getBoundingClientRect();
+  const d = Math.max(r.width, r.height);
+  const s = document.createElement('span');
+  s.className = 'ripple';
+  s.style.cssText = `width:${d}px;height:${d}px;left:${btn.offsetWidth/2 - d/2}px;top:${btn.offsetHeight/2 - d/2}px`;
+  btn.appendChild(s);
+  setTimeout(() => s.remove(), 620);
+}
+
+/* ---------- 5. RENDU DU CATALOGUE ---------- */
+function renderCatalog(){
+  const cats = currentCats();
+  catalogEl.innerHTML = '';
+
+  cats.forEach(cat => {
+    const picked = state.selected[cat.id] || [];
+    const block = document.createElement('div');
+    block.className = 'cat-block';
+
+    const head = document.createElement('div');
+    head.className = 'cat-head';
+    head.innerHTML = `
+      <span class="cat-ico">${cat.icon}</span>
+      <span class="cat-name">${cat.name}</span>
+      <span class="cat-slots">${picked.length}/${cat.slots}</span>
+      ${picked.length === cat.slots ? '<span class="cat-filled">✓ complet</span>' : ''}
+    `;
+    block.appendChild(head);
+
+    const list = document.createElement('div');
+    list.className = 'items';
+
+    cat.items.forEach(item => {
+      const isSel = picked.includes(item.id);
+      const card = document.createElement('article');
+      card.className = 'item' + (isSel ? ' selected' : '');
+      const storeNow = currentStore();
+      card.innerHTML = `
+        <a class="it-link" href="${linkFor(item)}" target="_blank" rel="noopener noreferrer sponsored"
+           title="Voir ${item.name} chez ${storeNow.label}" aria-label="Voir ${item.name} chez ${storeNow.label}">🛒</a>
+        <div class="it-name">${item.name}</div>
+        <div class="it-desc">${item.desc}</div>
+        <div class="it-bottom">
+          <div class="it-price">${fmt(item.price)}${item.tag ? `<span class="tag">${item.tag}</span>` : ''}</div>
+          <button class="add-btn${isSel ? ' selected' : ''}">
+            <span class="ico">${isSel ? '−' : '+'}</span>${isSel ? 'Retirer' : (picked.length >= cat.slots ? 'Remplacer' : 'Ajouter')}
+          </button>
+        </div>
+      `;
+
+      const btn = card.querySelector('.add-btn');
+      btn.addEventListener('click', e => {
+        ripple(btn);
+        floatChip(btn, item.price, !isSel);
+        toggleItem(cat, item, btn);
+      });
+
+      list.appendChild(card);
+    });
+
+    block.appendChild(list);
+    catalogEl.appendChild(block);
+  });
+}
+
+
+/* ---------- 5bis. BOUTIQUES & LIENS ---------- */
+function renderStores(){
+  const box = $('#storeChips');
+  box.innerHTML = '';
+  STORES.forEach(st => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'store-chip' + (state.store === st.id ? ' active' : '');
+    b.innerHTML = `<span>${st.icon}</span>${st.label}`;
+    b.addEventListener('click', () => {
+      if (state.store === st.id) return;
+      state.store = st.id;
+      renderStores();
+      renderCatalog();     // les cartes repointent vers la nouvelle boutique
+      refreshLinks();      // idem pour les lignes déjà dans le panneau
+    });
+    box.appendChild(b);
+  });
+}
+
+function refreshLinks(){
+  const store = currentStore();
+  $$('.bi-inner[data-item]').forEach(row => {
+    const a = row.querySelector('a.bi-name');
+    if (!a) return;
+    for (const cat of currentCats()){
+      const it = cat.items.find(i => i.id === row.dataset.item);
+      if (it){
+        a.href = linkFor(it);
+        a.title = `Voir ${it.name} chez ${store.label}`;
+        break;
+      }
+    }
+  });
+}
+
+/* ---------- 5ter. RÉCAPITULATIF DE COMMANDE ---------- */
+function openOrder(){
+  const rows = selectedItems();
+  if (!rows.length) return;
+  const store = currentStore();
+
+  $('#modalBody').innerHTML =
+    `<p class="modal-hint">Ouvre chaque produit chez <b>${store.label}</b> — clique sur une ligne.
+     Certains liens sont <b>affiliés</b> : le prix que tu paies reste identique.</p>` +
+    rows.map(({ cat, item }) => `
+      <a class="ord-row" href="${linkFor(item)}" target="_blank" rel="noopener noreferrer sponsored">
+        <span class="ord-ico">${cat.icon}</span>
+        <span class="ord-main">
+          <span class="ord-cat">${cat.name}</span>
+          <span class="ord-name">${item.name}</span>
+        </span>
+        <span class="ord-price">${fmt(item.price)}</span>
+        <span class="ord-go">Ouvrir ↗</span>
+      </a>`).join('');
+
+  $('#modalTotal').textContent = fmt(totalPrice());
+  $('#modal').classList.add('open');
+  $('#modal').setAttribute('aria-hidden', 'false');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeOrder(){
+  $('#modal').classList.remove('open');
+  $('#modal').setAttribute('aria-hidden', 'true');
+  document.body.style.overflow = '';
+}
+
+/* ---------- 6. AJOUT / RETRAIT ---------- */
+function toggleItem(cat, item, btnEl){
+  const picked = state.selected[cat.id] || [];
+
+  if (picked.includes(item.id)){
+    /* --- RETRAIT --- */
+    removeItem(cat.id, item.id);
+  } else {
+    /* --- AJOUT --- */
+    // slot plein → on retire l'ancien (avec animation) avant d'ajouter
+    if (picked.length >= cat.slots && picked.length > 0){
+      removeItem(cat.id, picked[0]);
+    }
+    addItem(cat, item);
+  }
+
+  renderCatalog();
+  updateBudget(true);
+}
+
+function addItem(cat, item){
+  if (!state.selected[cat.id]) state.selected[cat.id] = [];
+  state.selected[cat.id].push(item.id);
+
+  const node = document.createElement('div');
+  node.className = 'build-item';
+  node.style.maxHeight = '0px';
+  node.style.opacity = '0';
+  node.style.marginBottom = '0px';
+  node.innerHTML = `
+    <div class="bi-inner" data-item="${item.id}">
+      <div class="bi-ico">${cat.icon}</div>
+      <div class="bi-main">
+        <div class="bi-cat">${cat.name}</div>
+        <a class="bi-name" href="${linkFor(item)}" target="_blank" rel="noopener noreferrer sponsored"
+           title="Voir ${item.name} chez ${currentStore().label}">${item.name}<span class="go">↗</span></a>
+      </div>
+      <div class="bi-price">${fmt(item.price)}</div>
+      <button class="bi-del" title="Retirer">✕</button>
+    </div>
+  `;
+
+  node.querySelector('.bi-del').addEventListener('click', e => {
+    ripple(e.currentTarget);
+    const r = e.currentTarget.getBoundingClientRect();
+    floatChip({ getBoundingClientRect: () => r }, item.price, false);
+    removeItem(cat.id, item.id);
+    renderCatalog();
+    updateBudget(true);
+    const b = $('#buildTotalRow').getBoundingClientRect();
+    sparks(b.left + b.width / 2, b.top, '#fb7185');
+  });
+
+  buildListEl.appendChild(node);
+  nodeMap.set(item.id, { node, cat: cat.id });
+
+  // animation d'entrée
+  requestAnimationFrame(() => {
+    const h = node.scrollHeight;
+    node.style.maxHeight = h + 'px';
+    node.style.marginBottom = '9px';
+    node.style.opacity = '1';
+    const inner = node.querySelector('.bi-inner');
+    inner.style.transform = 'translateX(26px) scale(.96)';
+    requestAnimationFrame(() => { inner.style.transform = 'translateX(0) scale(1)'; });
+    setTimeout(() => { node.style.maxHeight = 'none'; }, 420);
+  });
+
+  const b = $('#buildTotalRow').getBoundingClientRect();
+  sparks(b.left + b.width / 2, b.top, '#34d399');
+
+  const badge = $('#count');
+  badge.classList.remove('bump');
+  void badge.offsetWidth;
+  badge.classList.add('bump');
+}
+
+function removeItem(catId, itemId){
+  const picked = state.selected[catId] || [];
+  const idx = picked.indexOf(itemId);
+  if (idx === -1) return;
+  picked.splice(idx, 1);
+  if (picked.length === 0) delete state.selected[catId];
+
+  const rec = nodeMap.get(itemId);
+  if (!rec) return;
+  nodeMap.delete(itemId);
+
+  const node = rec.node;
+  const h = node.offsetHeight;
+  node.style.maxHeight = h + 'px';
+  node.style.marginBottom = '9px';
+  void node.offsetHeight;
+  node.style.opacity = '0';
+  node.style.marginBottom = '0px';
+  node.style.maxHeight = '0px';
+  const inner = node.querySelector('.bi-inner');
+  inner.style.transform = 'translateX(46px) scale(.9)';
+  inner.style.opacity = '0';
+  setTimeout(() => { node.remove(); refreshEmptyState(); }, 420);
+}
+
+/* ---------- 7. ÉTAT VIDE ---------- */
+function refreshEmptyState(){
+  const has = buildListEl.querySelector('.build-item');
+  const empty = buildListEl.querySelector('.empty');
+  if (!has && !empty){
+    const d = document.createElement('div');
+    d.className = 'empty';
+    const label = state.mode === 'desktop' ? 'Aucun composant sélectionné' : 'Aucun portable sélectionné';
+    d.innerHTML = `<span class="big">🧩</span>${label}<br>Ajoute une pièce depuis le catalogue pour voir ta config se construire.`;
+    buildListEl.appendChild(d);
+  }
+  if (has && empty) empty.remove();
+}
+
+/* ---------- 8. BUDGET / STATS ---------- */
+function updateBudget(animate){
+  const total = totalPrice();
+  const budget = state.budget;
+  const over = total > budget;
+  const ratio = budget > 0 ? total / budget : 0;
+
+  // compteurs animés
+  const run = animate !== false;
+  const setSpent = v => $('#spent').textContent = fmt(Math.round(v));
+  const setLeft  = v => $('#left').textContent  = fmt(Math.round(v));
+  const setPct   = v => $('#pct').textContent   = fmtPct(Math.round(v));
+
+  if (run){
+    tween('spent', total, null, setSpent, 480);
+    tween('left', budget - total, null, setLeft, 480);
+    tween('pct', ratio * 100, null, setPct, 480);
+  } else {
+    animated.spent = total; animated.left = budget - total; animated.pct = ratio * 100;
+    setSpent(total); setLeft(budget - total); setPct(ratio * 100);
+  }
+
+  // barre
+  barFill.style.transform = 'scaleX(' + Math.max(0, Math.min(1, ratio)) + ')';
+  const wasOver = barEl.classList.contains('over');
+  barEl.classList.toggle('over', over);
+  if (over && !wasOver){            // secousse uniquement au passage en dépassement
+    void barEl.offsetWidth;
+    barEl.classList.remove('over');
+    void barEl.offsetWidth;
+    barEl.classList.add('over');
+  }
+
+  // petit statut "restant"
+  $('#statLeft').classList.toggle('ok', !over);
+  $('#statLeft').classList.toggle('bad', over);
+  $('#statLeft').querySelector('span').textContent = over ? 'Dépassement' : 'Restant';
+
+  // total panneau
+  const totalEl = $('#buildTotal');
+  if (run){
+    const from = parseFloat(totalEl.dataset.v || '0');
+    tween2(from, total, v => {
+      totalEl.textContent = fmt(Math.round(v));
+      totalEl.dataset.v = v;
+    }, 480);
+  } else {
+    totalEl.textContent = fmt(total);
+    totalEl.dataset.v = total;
+  }
+  totalEl.style.color = over ? '#fb7185' : '#e9edff';
+
+  // compteur d'items
+  const nItems = selectedIds().length;
+  $('#count').textContent = nItems;
+
+  // bouton commander
+  const ob = $('#orderBtn');
+  if (ob){
+    ob.disabled = nItems === 0;
+    ob.innerHTML = '🛒 Commander ma config' + (nItems ? ` (${nItems})` : '');
+  }
+
+  // barre de résumé mobile
+  $('#mbarCount').textContent = nItems + (nItems > 1 ? ' composants' : ' composant');
+  $('#mbarTotal').innerHTML = fmt(total) + ' <i>/ ' + fmt(budget) + '</i>';
+  $('#mbarFill').style.transform = 'scaleX(' + Math.max(0, Math.min(1, ratio)) + ')';
+  $('#mbar').classList.toggle('over', over);
+
+  // slider fill
+  const rc = $('#budgetRange');
+  const p = ((budget - rc.min) / (rc.max - rc.min)) * 100;
+  rc.style.setProperty('--fill', p + '%');
+
+  refreshEmptyState();
+  checkCompat();
+  updateScene();
+}
+
+function tween2(from, to, render, dur){
+  if (from === to){ render(to); return; }
+  const t0 = performance.now();
+  function step(now){
+    const p = Math.min(1, (now - t0) / dur);
+    render(from + (to - from) * easeOut(p));
+    if (p < 1) requestAnimationFrame(step);
+    else render(to);
+  }
+  requestAnimationFrame(step);
+}
+
+/* ---------- 9. CONTRÔLES DE COMPATIBILITÉ ---------- */
+function checkCompat(){
+  const tips = [];
+
+  if (state.mode === 'desktop'){
+    const gpuId = (state.selected.gpu || [])[0];
+    const psuId = (state.selected.psu || [])[0];
+    if (gpuId && psuId){
+      const gpu = findItem('gpu', gpuId);
+      const psu = findItem('psu', psuId);
+      if (psu.watts < gpu.minPsu){
+        tips.push(`⚠️ Alim un peu juste : ${gpu.name} demande ${gpu.minPsu} W, ton bloc fait ${psu.watts} W. Monte en gamme pour éviter les coupures.`);
+      }
+    }
+    const mbId = (state.selected.mb || [])[0];
+    const cpuId = (state.selected.cpu || [])[0];
+    if (mbId && cpuId){
+      const mb = findItem('mb', mbId);
+      const cpu = findItem('cpu', cpuId);
+      const amdCpu = /Ryzen/.test(cpu.name);
+      const amdMb = /AM5/.test(mb.desc);
+      if (amdCpu !== amdMb){
+        tips.push(`❌ Socket incompatible : ${cpu.name} ne se monte pas sur une carte mère ${amdMb ? 'AM5' : 'LGA1851'}.`);
+      }
+    }
+  } else {
+    const modelId = (state.selected.model || [])[0];
+    if (modelId === 'lap-mac'){
+      const hasUp = (state.selected.lram || []).length || (state.selected.lssd || []).length;
+      if (hasUp) tips.push('ℹ️ Sur MacBook Air, RAM et SSD sont soudés : les upgrades ne sont pas possibles. Choisis directement la bonne capacité.');
+    }
+    if (!modelId && (state.selected.lwar || []).length){
+      tips.push('ℹ️ La garantie s\'applique au portable : sélectionne d\'abord un modèle.');
+    }
+  }
+
+  const total = totalPrice();
+  if (total > state.budget){
+    tips.unshift(`💸 Tu dépasses ton budget de ${fmt(total - state.budget)}. Retire un composant ou augmente le budget.`);
+  }
+
+  // config complète ?
+  const missing = currentCats().filter(c => (state.selected[c.id] || []).length === 0 && c.slots === 1);
+  if (tips.length === 0 && total > 0 && missing.length === 0){
+    tips.push('✅ Configuration complète et cohérente — prête à être commandée !');
+    tipEl.classList.add('good');
+  } else {
+    tipEl.classList.remove('good');
+  }
+
+  if (tips.length){
+    tipEl.innerHTML = tips.join('<br>');
+    tipEl.classList.add('show');
+  } else {
+    tipEl.classList.remove('show');
+    tipEl.innerHTML = '';
+  }
+}
+
+/* ---------- 10. AUTO-CONFIG ---------- */
+/* une pièce est-elle compatible avec ce qui est déjà dans le plan ? */
+function compatible(catId, item, plan){
+  if (catId === 'mb' && plan.cpu){
+    const amdCpu = /Ryzen/.test(plan.cpu.name);
+    const amdMb  = /AM5/.test(item.desc);
+    if (amdCpu !== amdMb) return false;
+  }
+  if ((catId === 'lram' || catId === 'lssd') && plan.model && plan.model.soldered) return false;
+  return true;
+}
+/* Greedy : à chaque catégorie on prend la pièce la plus chère qui laisse
+   de quoi payer le minimum vital de toutes les catégories suivantes. */
+function autoConfig(){
+  const cats = currentCats();
+  const priority = state.mode === 'desktop'
+    ? ['cpu','gpu','mb','ram','ssd','psu','case','cool','screen','periph']
+    : ['model','lram','lssd','lscreen','lwar','lacc'];
+  const essential = state.mode === 'desktop'
+    ? ['cpu','gpu','mb','ram','ssd','psu','case','cool']
+    : ['model'];
+
+  const ordered = priority.map(id => cats.find(c => c.id === id)).filter(Boolean);
+  const minOf = cat => Math.min(...cat.items.map(i => i.price));
+  const cheapestDesc = cat => cat.items.slice().sort((a, b) => b.price - a.price);
+
+  const essMin = ordered.filter(c => essential.includes(c.id)).reduce((s, c) => s + minOf(c), 0);
+  const tight = state.budget < essMin;
+
+  const plan = {};
+  let remaining = state.budget;
+
+  ordered.forEach((cat, i) => {
+    const rest = ordered.slice(i + 1);
+    const reserve = rest.reduce((s, c) => s + minOf(c), 0);   // minimum vital du reste
+
+    // on écarte d'emblée les pièces incompatibles avec ce qui est déjà choisi
+    let pool = cat.items.filter(it => compatible(cat.id, it, plan));
+    if (!pool.length) pool = cat.items.slice();
+    const desc = pool.slice().sort((a, b) => b.price - a.price);
+
+    let pick = desc.find(it => it.price <= remaining - reserve);
+
+    if (!pick){
+      if (essential.includes(cat.id)){
+        // catégorie indispensable : on prend le moins cher même si ça serre
+        pick = desc[desc.length - 1];
+      } else {
+        plan[cat.id] = null;   // optionnel et pas les moyens → on saute
+        return;
+      }
+    }
+    if (!pick) { plan[cat.id] = null; return; }
+
+    plan[cat.id] = pick;
+    remaining -= pick.price;
+  });
+
+  // application, avec une petite cascade animée
+  resetBuild(false);
+  const entries = Object.entries(plan).filter(([, item]) => item);
+  entries.forEach(([catId, item], i) => {
+    setTimeout(() => {
+      addItem(findCat(catId), item);
+      if (i === entries.length - 1){
+        renderCatalog();
+        updateBudget(true);
+        if (tight){
+          tipEl.classList.remove('good');
+          tipEl.innerHTML = `💡 Budget très serré : le minimum vital dépasse déjà ${fmt(essMin)}. Augmente le budget pour ajouter les options.`;
+          tipEl.classList.add('show');
+        }
+      }
+    }, i * 110);
+  });
+}
+
+/* ---------- 11. RESET ---------- */
+function resetBuild(animate = true){
+  Object.keys(state.selected).forEach(catId => {
+    (state.selected[catId] || []).slice().forEach(id => removeItem(catId, id));
+  });
+  state.selected = {};
+  renderCatalog();
+  updateBudget(animate);
+}
+
+/* ---------- 12. ÉVÉNEMENTS ---------- */
+// Slider budget : aperçu léger pendant le glissement, calcul complet à la fin.
+let budgetPreviewRaf = 0;
+function previewBudgetWhileDragging(){
+  if (budgetPreviewRaf) return;
+  budgetPreviewRaf = requestAnimationFrame(() => {
+    budgetPreviewRaf = 0;
+    const total = totalPrice();
+    const budget = state.budget;
+    const ratio = budget > 0 ? total / budget : 0;
+    const over = total > budget;
+    $('#budgetValue').textContent = fmt(budget);
+    $('#left').textContent = fmt(budget - total);
+    $('#statLeft').querySelector('span').textContent = over ? 'Dépassement' : 'Restant';
+    $('#statLeft').classList.toggle('ok', !over);
+    $('#statLeft').classList.toggle('bad', over);
+    barFill.style.transform = 'scaleX(' + Math.max(0, Math.min(1, ratio)) + ')';
+    barEl.classList.toggle('over', over);
+    $('#mbarTotal').innerHTML = fmt(total) + ' <i>/ ' + fmt(budget) + '</i>';
+    $('#mbarFill').style.transform = 'scaleX(' + Math.max(0, Math.min(1, ratio)) + ')';
+    $('#mbar').classList.toggle('over', over);
+    const rc = $('#budgetRange');
+    rc.style.setProperty('--fill', ((budget - Number(rc.min)) / (Number(rc.max) - Number(rc.min)) * 100) + '%');
+  });
+}
+$('#budgetRange').addEventListener('input', e => {
+  state.budget = Number(e.target.value);
+  e.target.setAttribute('aria-valuenow', String(state.budget));
+  previewBudgetWhileDragging();
+});
+$('#budgetRange').addEventListener('change', () => updateBudget(false));
+
+$('#spinBtn').addEventListener('click', e => {
+  view.spin = !view.spin;
+  e.currentTarget.classList.toggle('on', view.spin);
+  e.currentTarget.setAttribute('aria-pressed', String(view.spin));
+  syncSceneMotion();
+  view.scheduleSceneFrame?.();
+});
+
+$('#orderBtn').addEventListener('click', e => { ripple(e.currentTarget); openOrder(); });
+$$('#modal [data-close]').forEach(el => el.addEventListener('click', closeOrder));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeOrder(); });
+
+$('#mbarBtn').addEventListener('click', () => {
+  $('.build-card').scrollIntoView({ behavior:'smooth', block:'start' });
+});
+
+$('#autoBtn').addEventListener('click', e => { ripple(e.currentTarget); autoConfig(); });
+$('#resetBtn').addEventListener('click', e => {
+  ripple(e.currentTarget);
+  resetBuild(true);
+  const b = e.currentTarget.getBoundingClientRect();
+  sparks(b.left + b.width / 2, b.top + b.height / 2, '#7c5cff');
+});
+
+// switch de mode
+$$('#modeSwitch button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (btn.dataset.mode === state.mode) return;
+    state.mode = btn.dataset.mode;
+    $$('#modeSwitch button').forEach(b => { const active = b === btn; b.classList.toggle('active', active); b.setAttribute('aria-pressed', String(active)); });
+    $('#modeSwitch').classList.toggle('right', state.mode === 'laptop');
+    $('#catalogTitle').textContent = 'Composants — ' + (state.mode === 'desktop' ? 'PC fixe' : 'Portable');
+    $('#buildSub').textContent = state.mode === 'desktop'
+      ? 'Clique sur « Ajouter » pour composer ta machine.'
+      : 'Choisis un modèle, puis personnalise-le.';
+
+    // reset doux de la config (les ids ne sont plus valides)
+    nodeMap.forEach(rec => rec.node.remove());
+    nodeMap.clear();
+    state.selected = {};
+    catalogEl.style.opacity = 0;
+    setTimeout(() => {
+      renderCatalog();
+      updateBudget(false);
+      catalogEl.style.transition = 'opacity .35s ease';
+      catalogEl.style.opacity = 1;
+    }, 130);
+  });
+});
+
+
+/* ---------- 14. SCÈNE 3D ---------- */
+const view = { rx: -12, ry: -62, spin: false, scale: 1, drag: false, visible: true };
+const world = () => $('#world');
+const sceneEl = () => $('#scene');
+
+function applyView(){
+  world().style.transform =
+    `scale(${view.scale.toFixed(3)}) rotateX(${view.rx.toFixed(2)}deg) rotateY(${view.ry.toFixed(2)}deg)`;
+}
+
+function fitScene(){
+  const el = sceneEl();
+  if (!el) return;
+  const w = el.clientWidth || 600;
+  const h = el.clientHeight || 540;
+  view.scale = Math.max(.42, Math.min(1, Math.min((w - 40) / 440, (h - 70) / 470)));
+  applyView();
+}
+
+function syncSceneMotion(){
+  const el = sceneEl();
+  if (!el) return;
+  const active = view.spin && view.visible && !document.hidden && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el.classList.toggle('is-spinning', active);
+}
+
+(function sceneLoop(){
+  let recenter = null;
+  let rafId = 0;
+  function needsFrame(){
+    return !!recenter || (view.spin && !view.drag && view.visible && !document.hidden && !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+  function schedule(){
+    if (!rafId && needsFrame()) rafId = requestAnimationFrame(frame);
+  }
+  function frame(now){
+    rafId = 0;
+    if (recenter){
+      const p = Math.min(1, (now - recenter.t0) / 420);
+      const k = 1 - Math.pow(1 - p, 3);
+      view.rx = recenter.rx0 + (recenter.rxT - recenter.rx0) * k;
+      view.ry = recenter.ry0 + (recenter.ryT - recenter.ry0) * k;
+      if (p >= 1) recenter = null;
+      applyView();
+    } else if (view.spin && !view.drag && view.visible && !document.hidden){
+      view.ry += .18;
+      applyView();
+    }
+    if (needsFrame()) schedule();
+    else syncSceneMotion();
+  }
+  syncSceneMotion();
+  schedule();
+  document.addEventListener('click', e => {
+    if (!e.target.closest || !e.target.closest('#viewBtn')) return;
+    recenter = { t0: performance.now(), rx0: view.rx, ry0: view.ry, rxT: -12, ryT: -62 };
+    schedule();
+  }, true);
+  document.addEventListener('visibilitychange', () => { syncSceneMotion(); schedule(); });
+  window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', () => { syncSceneMotion(); schedule(); });
+  view.scheduleSceneFrame = schedule;
+})();
+
+function initDrag(){
+  const el = sceneEl();
+  if (!el) return;
+  let px = 0, py = 0;
+  el.addEventListener('pointerdown', e => {
+    if (e.button !== undefined && e.button > 0) return;
+    view.drag = true; px = e.clientX; py = e.clientY;
+    el.classList.add('dragging');
+    syncSceneMotion();
+    el.setPointerCapture?.(e.pointerId);
+  });
+  el.addEventListener('pointermove', e => {
+    if (!view.drag) return;
+    const dx = e.clientX - px, dy = e.clientY - py;
+    px = e.clientX; py = e.clientY;
+    view.ry += dx * 0.45;
+    view.rx = Math.max(-72, Math.min(26, view.rx - dy * 0.32));
+    applyView();
+  });
+  const stop = e => {
+    if (!view.drag) return;
+    view.drag = false;
+    el.classList.remove('dragging');
+    syncSceneMotion();
+    view.scheduleSceneFrame?.();
+    el.releasePointerCapture?.(e.pointerId);
+  };
+  el.addEventListener('pointerup', stop);
+  el.addEventListener('pointercancel', stop);
+  el.addEventListener('pointerleave', stop);
+
+  // pause de la rotation auto quand la scène n'est pas visible
+  if ('IntersectionObserver' in window){
+    new IntersectionObserver(entries => {
+      entries.forEach(en => { view.visible = en.isIntersecting; });
+      syncSceneMotion();
+      if (view.visible) view.scheduleSceneFrame?.();
+    }, { threshold: 0.05 }).observe(el);
+  }
+  window.addEventListener('resize', fitScene);
+}
+
+/* met la 3D en accord avec la configuration */
+function updateScene(){
+  const isDesktop = state.mode === 'desktop';
+  $('#tower').classList.toggle('hide', !isDesktop);
+  $('#laptop').classList.toggle('hide', isDesktop);
+
+  $$('[data-part]').forEach(el => {
+    const catId = el.dataset.part;
+    const on = (state.selected[catId] || []).length > 0;
+    el.classList.toggle('on', on);
+  });
+
+  // style du boîtier
+  const caseId = (state.selected.case || [])[0] || '';
+  $('#tower').dataset.case = caseId;
+
+  // le portable s'illumine quand un modèle est choisi (jamais de filter sur le
+  // parent : ça aplatirait la 3D, on assombrit donc les faces)
+  $('#laptop').classList.toggle('dim', (state.selected.model || []).length === 0);
+
+  const hint = $('.scene-hint');
+  if (hint) hint.textContent = isDesktop
+    ? 'Glisse pour tourner · les pièces choisies s\'allument en vert'
+    : 'Glisse pour tourner · vue extérieure du châssis';
+}
+
+/* ---------- 13. INIT ---------- */
+(function init(){
+  const yearNode = $('#currentYear');
+  if (yearNode) yearNode.textContent = new Date().getFullYear();
+  animated.budget = state.budget;
+  renderStores();
+  initDrag();
+  fitScene();
+  renderCatalog();
+  updateBudget(false);
+  $('#budgetValue').textContent = fmt(state.budget);
+  // petite démo animée au chargement : rien de sélectionné, mais barre à zéro
+  buildListEl.innerHTML = '';
+  refreshEmptyState();
+  updateBudget(false);
+})();
+</script></body>
+</html>
